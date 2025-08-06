@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delhi High Court Case Search</title>
+  <link rel="stylesheet" href="style.css">
+  
+</head>
+<body>
+
+  <h1>Delhi High Court Case Search</h1>
+
+  <div class="form-container">
+    <form id="caseForm">
+      <div class="form-fields">
+        <div class="field">
+          <label for="case_type">Case Type</label>
+          <select id="case_type" required></select>
+        </div>
+
+        <div class="field">
+          <label for="case_number">Case Number</label>
+          <input type="text" id="case_number" required>
+        </div>
+
+        <div class="field">
+          <label for="case_year">Year</label>
+          <select id="case_year" required></select>
+        </div>
+      </div>
+      <div class="submit-container">
+        <button type="submit">Search</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="results" class="results-box"></div>
+
+  <script>
+    const api = "http://localhost:5000";
+
+    async function loadDropdownsOnce() {
+      try {
+        const [typesRes, yearsRes] = await Promise.all([
+          fetch(`${api}/get-case-types`),
+          fetch(`${api}/get-case-years`)
+        ]);
+
+        const types = await typesRes.json();
+        const years = await yearsRes.json();
+
+        const typeSelect = document.getElementById("case_type");
+        const yearSelect = document.getElementById("case_year");
+
+        types.forEach(type => {
+          typeSelect.innerHTML += `<option value="${type}">${type}</option>`;
+        });
+
+        years.forEach(year => {
+          yearSelect.innerHTML += `<option value="${year}">${year}</option>`;
+        });
+      } catch (err) {
+        alert("Failed to load dropdowns.");
+        console.error(err);
+      }
+    }
+
+    async function searchCase(e) {
+      e.preventDefault();
+
+      const case_type = document.getElementById("case_type").value;
+      const case_number = document.getElementById("case_number").value;
+      const case_year = document.getElementById("case_year").value;
+
+      try {
+        const response = await fetch(`${api}/submit-case`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ case_type, case_number, case_year }),
+        });
+
+        const data = await response.json();
+        displayResults(data.entries || [], case_type, case_number, case_year);
+      } catch (err) {
+        console.error("Error fetching case results:", err);
+        document.getElementById("results").innerHTML = "<p>Error loading data.</p>";
+      }
+    }
+
+    function displayResults(entries, case_type, case_number, case_year) {
+      const container = document.getElementById("results");
+      container.innerHTML = "";
+
+      if (entries.length === 0) {
+        container.innerHTML = "<p>No results found.</p>";
+        return;
+      }
+
+      entries.forEach(entry => {
+        const parties = entry.parties.split("vs");
+        const petitioner = parties[0]?.trim() || "N/A";
+        const respondent = parties[1]?.trim() || "N/A";
+
+        const block = `
+          <div class="entry">
+            <h3>${entry.case_info}</h3>
+            <p><strong>Case No:</strong> ${case_number}/${case_year}</p>
+            <p><strong>Case Type:</strong> ${case_type}</p>
+            <p><strong>Petitioner Vs Respondent:</strong> ${petitioner}</p>
+            <p><strong></strong> ${entry.listing_info}</p>
+            <p>Link : <a href=${entry.pdf_link}>Orders</a></p>
+            
+          </div>
+        `;
+        container.innerHTML += block;
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      loadDropdownsOnce();
+      document.getElementById("caseForm").addEventListener("submit", searchCase);
+    });
+  </script>
+
+</body>
+</html>
